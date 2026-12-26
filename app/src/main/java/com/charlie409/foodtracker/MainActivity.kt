@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -33,17 +34,15 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -75,6 +74,9 @@ import com.charlie409.foodtracker.data.MealParser
 import com.charlie409.foodtracker.data.scale
 import com.charlie409.foodtracker.health.WriteResult
 import com.charlie409.foodtracker.ui.BarcodeCamera
+import com.charlie409.foodtracker.ui.AppButton
+import com.charlie409.foodtracker.ui.AppChip
+import com.charlie409.foodtracker.ui.AppField
 import com.charlie409.foodtracker.ui.FoodTrackerTheme
 import com.charlie409.foodtracker.ui.Routes
 import com.charlie409.foodtracker.ui.rememberHaptics
@@ -209,7 +211,7 @@ private fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("FoodTracker") },
+                title = { Text("FoodTracker", style = MaterialTheme.typography.titleLarge) },
                 actions = {
                     IconButton(onClick = onSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Settings")
@@ -217,64 +219,94 @@ private fun HomeScreen(
                 },
             )
         },
+        containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Column(
             ComposeModifier
                 .padding(padding)
-                .padding(20.dp)
-                .fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Log a meal", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text("Log a meal", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Photo, barcode, voice, or search. Confirmed foods are written to Health Connect.",
+                "Photo, barcode, voice, or search. Confirm the portion, then it is written to Health Connect.",
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ActionCard("Photo of a meal", "Identify foods and estimate portions", Icons.Outlined.CameraAlt) {
-                haptics.tap(); onPhoto()
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = ComposeModifier.fillMaxWidth()) {
+                ActionTile("Photo", "Meal photo", Icons.Outlined.CameraAlt, ComposeModifier.weight(1f)) {
+                    haptics.tap(); onPhoto()
+                }
+                ActionTile("Barcode", "Scan a pack", Icons.Outlined.QrCodeScanner, ComposeModifier.weight(1f)) {
+                    haptics.tap(); onBarcode()
+                }
             }
-            ActionCard("Scan barcode", "UK packaged foods from Open Food Facts", Icons.Outlined.QrCodeScanner) {
-                haptics.tap(); onBarcode()
-            }
-            ActionCard("Voice", "Say what you ate", Icons.Outlined.Mic) {
-                haptics.tap(); onVoice()
-            }
-            ActionCard("Search", "CoFID UK foods and branded products", Icons.Outlined.Search) {
-                haptics.tap(); onSearch()
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = ComposeModifier.fillMaxWidth()) {
+                ActionTile("Voice", "Say the meal", Icons.Outlined.Mic, ComposeModifier.weight(1f)) {
+                    haptics.tap(); onVoice()
+                }
+                ActionTile("Search", "UK foods", Icons.Outlined.Search, ComposeModifier.weight(1f)) {
+                    haptics.tap(); onSearch()
+                }
             }
             if (recents.isNotEmpty()) {
-                Spacer(ComposeModifier.height(8.dp))
+                Spacer(ComposeModifier.height(4.dp))
                 Text("Log again", style = MaterialTheme.typography.titleMedium)
                 recents.take(6).forEach { recent ->
-                    OutlinedButton(
+                    Card(
                         onClick = { haptics.tap(); onRecent(recent) },
                         modifier = ComposeModifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) {
-                        Text("${recent.food.name} · ${recent.grams.toInt()} g")
+                        Text(
+                            "${recent.food.name}  ·  ${recent.grams.toInt()} g",
+                            modifier = ComposeModifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
                     }
                 }
             }
+            Spacer(ComposeModifier.height(12.dp))
         }
     }
 }
 
 @Composable
-private fun ActionCard(
+private fun ActionTile(
     title: String,
     subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: ComposeModifier = ComposeModifier,
     onClick: () -> Unit,
 ) {
-    Card(onClick = onClick, modifier = ComposeModifier.fillMaxWidth()) {
-        Row(
-            ComposeModifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+    Card(
+        onClick = onClick,
+        modifier = modifier.height(132.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            ComposeModifier.padding(16.dp).fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(icon, contentDescription = null, modifier = ComposeModifier.size(32.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = ComposeModifier.padding(10.dp).size(22.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -311,17 +343,13 @@ private fun SearchScreen(onBack: () -> Unit, onPicked: (FoodItem) -> Unit) {
         })
     }) { padding ->
         Column(ComposeModifier.padding(padding).padding(16.dp).fillMaxSize()) {
-            OutlinedTextField(
+            AppField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = ComposeModifier.fillMaxWidth(),
-                label = { Text("Food or brand") },
-                singleLine = true,
+                label = "Food or brand",
             )
             Spacer(ComposeModifier.height(8.dp))
-            Button(onClick = { haptics.tap(); runSearch() }, enabled = query.isNotBlank() && !loading) {
-                Text("Search")
-            }
+            AppButton("Search", onClick = { haptics.tap(); runSearch() }, enabled = query.isNotBlank() && !loading)
             if (loading) CircularProgressIndicator(ComposeModifier.padding(16.dp))
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
@@ -335,8 +363,13 @@ private fun SearchScreen(onBack: () -> Unit, onPicked: (FoodItem) -> Unit) {
 
 @Composable
 private fun FoodRow(food: FoodItem, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = ComposeModifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(ComposeModifier.padding(12.dp)) {
+    Card(
+        onClick = onClick,
+        modifier = ComposeModifier.fillMaxWidth().padding(vertical = 5.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(ComposeModifier.padding(16.dp)) {
             Text(food.name, fontWeight = FontWeight.Medium)
             val meta = listOfNotNull(
                 food.brand,
@@ -400,14 +433,13 @@ private fun BarcodeScreen(onBack: () -> Unit, onFound: (FoodItem) -> Unit) {
             }
             Column(ComposeModifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(status)
-                OutlinedTextField(
+                AppField(
                     value = manual,
                     onValueChange = { manual = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Or type barcode") },
+                    label = "Or type barcode",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = ComposeModifier.fillMaxWidth(),
                 )
-                Button(onClick = { lookup(manual) }, enabled = manual.length >= 8) { Text("Look up") }
+                AppButton("Look up", onClick = { lookup(manual) }, enabled = manual.length >= 8, modifier = ComposeModifier.fillMaxWidth())
             }
         }
     }
@@ -466,18 +498,22 @@ private fun PhotoScreen(onBack: () -> Unit, onIdentified: (List<LoggedPortion>) 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Take a clear photo from about 45°. Include a fork or your hand if you can, to help portion size.")
-            OutlinedTextField(
+            AppField(
                 value = hint,
                 onValueChange = { hint = it },
-                label = { Text("Optional description") },
+                label = "Optional description",
+                singleLine = false,
+            )
+            AppButton(
+                "Take photo",
+                onClick = {
+                    haptics.tap()
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
+                    if (granted) takePicture.launch(photoUri) else cameraPermission.launch(Manifest.permission.CAMERA)
+                },
                 modifier = ComposeModifier.fillMaxWidth(),
             )
-            Button(onClick = {
-                haptics.tap()
-                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                    PackageManager.PERMISSION_GRANTED
-                if (granted) takePicture.launch(photoUri) else cameraPermission.launch(Manifest.permission.CAMERA)
-            }) { Text("Take photo") }
             Text("Uses a cloud key if you saved one. Otherwise it tries on-device Gemini Nano, then free ML Kit labels.")
             if (loading) CircularProgressIndicator()
             status?.let { Text(it) }
@@ -545,21 +581,28 @@ private fun VoiceScreen(onBack: () -> Unit, onIdentified: (List<LoggedPortion>) 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Say something like “150 grams porridge with a banana”. Speech stays on the device recogniser.")
-            Button(onClick = {
-                haptics.tap()
-                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                    PackageManager.PERMISSION_GRANTED
-                if (granted) speech.launch(speechIntent()) else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-            }) { Text("Start listening") }
-            OutlinedTextField(
-                value = transcript,
-                onValueChange = { transcript = it },
-                label = { Text("Meal description") },
+            AppButton(
+                "Start listening",
+                onClick = {
+                    haptics.tap()
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED
+                    if (granted) speech.launch(speechIntent()) else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                },
                 modifier = ComposeModifier.fillMaxWidth(),
             )
-            Button(onClick = { analyse() }, enabled = transcript.isNotBlank() && !loading) {
-                Text("Match foods")
-            }
+            AppField(
+                value = transcript,
+                onValueChange = { transcript = it },
+                label = "Meal description",
+                singleLine = false,
+            )
+            AppButton(
+                "Match foods",
+                onClick = { analyse() },
+                enabled = transcript.isNotBlank() && !loading,
+                modifier = ComposeModifier.fillMaxWidth(),
+            )
             if (loading) CircularProgressIndicator()
             status?.let { Text(it) }
         }
@@ -602,22 +645,22 @@ private fun ConfirmScreen(
             Text("Check portions, then write them to Health Connect.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MealKind.entries.forEach { kind ->
-                    FilterChip(
-                        selected = meal == kind,
-                        onClick = { haptics.tap(); onMeal(kind) },
-                        label = { Text(kind.label) },
-                    )
+                    AppChip(kind.label, selected = meal == kind, onClick = { haptics.tap(); onMeal(kind) })
                 }
             }
             portions.forEachIndexed { index, portion ->
                 var gramsText by remember(portion.food.id, index) { mutableStateOf(portion.grams.toInt().toString()) }
                 val grams = gramsText.toDoubleOrNull() ?: portion.grams
                 val scaled = portion.food.per100g.scale(grams)
-                Card(ComposeModifier.fillMaxWidth()) {
-                    Column(ComposeModifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Card(
+                    ComposeModifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                ) {
+                    Column(ComposeModifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(portion.food.name, fontWeight = FontWeight.SemiBold)
                         portion.food.brand?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                        OutlinedTextField(
+                        AppField(
                             value = gramsText,
                             onValueChange = {
                                 gramsText = it.filter { ch -> ch.isDigit() || ch == '.' }
@@ -625,7 +668,7 @@ private fun ConfirmScreen(
                                     portions[index] = portion.copy(grams = g, mealType = meal)
                                 }
                             },
-                            label = { Text("Grams") },
+                            label = "Grams",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                         Text(
@@ -639,7 +682,8 @@ private fun ConfirmScreen(
                     }
                 }
             }
-            Button(
+            AppButton(
+                if (logging) "Writing…" else "Log to Health Connect",
                 onClick = {
                     logging = true
                     scope.launch {
@@ -673,7 +717,7 @@ private fun ConfirmScreen(
                 },
                 enabled = portions.isNotEmpty() && !logging,
                 modifier = ComposeModifier.fillMaxWidth(),
-            ) { Text(if (logging) "Writing…" else "Log to Health Connect") }
+            )
             message?.let { Text(it) }
         }
     }
@@ -704,9 +748,11 @@ private fun SettingsScreen(onBack: () -> Unit) {
         ) {
             Text("Health Connect", style = MaterialTheme.typography.titleMedium)
             Text("This logger writes NutritionRecord data, plus HydrationRecord for drinks, so another app can read them.")
-            Button(onClick = { permissionLauncher.launch(app.health.permissions) }) {
-                Text("Grant Health Connect access")
-            }
+            AppButton(
+                "Grant Health Connect access",
+                onClick = { permissionLauncher.launch(app.health.permissions) },
+                modifier = ComposeModifier.fillMaxWidth(),
+            )
             Text("AI keys", style = MaterialTheme.typography.titleMedium)
             Text("Cloud keys are optional. On-device Gemini Nano and ML Kit labels work without a key. Keys stay on this device.")
             Text("Preferred provider", style = MaterialTheme.typography.titleSmall)
@@ -716,7 +762,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
                     com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_GEMINI to "Gemini",
                     com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_OPENAI to "OpenAI",
                 ).forEach { (id, label) ->
-                    FilterChip(selected = provider == id, onClick = { provider = id }, label = { Text(label) })
+                    AppChip(label, selected = provider == id, onClick = { provider = id })
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -724,7 +770,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
                     com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_XAI to "xAI",
                     com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_OPENROUTER to "OpenRouter",
                 ).forEach { (id, label) ->
-                    FilterChip(selected = provider == id, onClick = { provider = id }, label = { Text(label) })
+                    AppChip(label, selected = provider == id, onClick = { provider = id })
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -732,23 +778,22 @@ private fun SettingsScreen(onBack: () -> Unit) {
                     com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_NANO to "On-device Gemini",
                     com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_LABELS to "Free labels",
                 ).forEach { (id, label) ->
-                    FilterChip(selected = provider == id, onClick = { provider = id }, label = { Text(label) })
+                    AppChip(label, selected = provider == id, onClick = { provider = id })
                 }
             }
-            OutlinedTextField(gemini, { gemini = it }, label = { Text("GEMINI_API_KEY") }, modifier = ComposeModifier.fillMaxWidth())
-            OutlinedTextField(openai, { openai = it }, label = { Text("OPENAI_API_KEY") }, modifier = ComposeModifier.fillMaxWidth())
-            OutlinedTextField(xai, { xai = it }, label = { Text("XAI_API_KEY") }, modifier = ComposeModifier.fillMaxWidth())
-            OutlinedTextField(openRouter, { openRouter = it }, label = { Text("OPENROUTER_API_KEY") }, modifier = ComposeModifier.fillMaxWidth())
-            OutlinedTextField(
-                openRouterModel,
-                { openRouterModel = it },
-                label = { Text("OpenRouter model") },
+            AppField(gemini, { gemini = it }, "GEMINI_API_KEY")
+            AppField(openai, { openai = it }, "OPENAI_API_KEY")
+            AppField(xai, { xai = it }, "XAI_API_KEY")
+            AppField(openRouter, { openRouter = it }, "OPENROUTER_API_KEY")
+            AppField(openRouterModel, { openRouterModel = it }, "OpenRouter model")
+            AppButton(
+                "Save keys",
+                onClick = {
+                    app.keys.save(gemini, openai, xai, openRouter, openRouterModel, provider)
+                    saved = true
+                },
                 modifier = ComposeModifier.fillMaxWidth(),
             )
-            Button(onClick = {
-                app.keys.save(gemini, openai, xai, openRouter, openRouterModel, provider)
-                saved = true
-            }) { Text("Save keys") }
             if (saved) Text("Saved.")
             Text("Data sources", style = MaterialTheme.typography.titleMedium)
             Text("Generic UK foods: McCance and Widdowson CoFID 2021, Open Government Licence v3.0. Contains public sector information licensed under the Open Government Licence v3.0.")
