@@ -680,6 +680,10 @@ private fun SettingsScreen(onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext as FoodTrackerApp
     var gemini by remember { mutableStateOf(app.keys.gemini()) }
     var openai by remember { mutableStateOf(app.keys.openAi()) }
+    var xai by remember { mutableStateOf(app.keys.xai()) }
+    var openRouter by remember { mutableStateOf(app.keys.openRouter()) }
+    var openRouterModel by remember { mutableStateOf(app.keys.openRouterModel()) }
+    var provider by remember { mutableStateOf(app.keys.preferredProvider()) }
     var saved by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
@@ -699,10 +703,39 @@ private fun SettingsScreen(onBack: () -> Unit) {
                 Text("Grant Health Connect access")
             }
             Text("AI keys", style = MaterialTheme.typography.titleMedium)
-            Text("Photo recognition needs a Gemini or OpenAI key. Keys stay on this device.")
+            Text("Photo recognition needs a Gemini, OpenAI, xAI, or OpenRouter key. Keys stay on this device.")
+            Text("Preferred provider", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_AUTO to "Auto",
+                    com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_GEMINI to "Gemini",
+                    com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_OPENAI to "OpenAI",
+                ).forEach { (id, label) ->
+                    FilterChip(selected = provider == id, onClick = { provider = id }, label = { Text(label) })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_XAI to "xAI",
+                    com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_OPENROUTER to "OpenRouter",
+                ).forEach { (id, label) ->
+                    FilterChip(selected = provider == id, onClick = { provider = id }, label = { Text(label) })
+                }
+            }
             OutlinedTextField(gemini, { gemini = it }, label = { Text("GEMINI_API_KEY") }, modifier = ComposeModifier.fillMaxWidth())
             OutlinedTextField(openai, { openai = it }, label = { Text("OPENAI_API_KEY") }, modifier = ComposeModifier.fillMaxWidth())
-            Button(onClick = { app.keys.save(gemini, openai); saved = true }) { Text("Save keys") }
+            OutlinedTextField(xai, { xai = it }, label = { Text("XAI_API_KEY") }, modifier = ComposeModifier.fillMaxWidth())
+            OutlinedTextField(openRouter, { openRouter = it }, label = { Text("OPENROUTER_API_KEY") }, modifier = ComposeModifier.fillMaxWidth())
+            OutlinedTextField(
+                openRouterModel,
+                { openRouterModel = it },
+                label = { Text("OpenRouter model") },
+                modifier = ComposeModifier.fillMaxWidth(),
+            )
+            Button(onClick = {
+                app.keys.save(gemini, openai, xai, openRouter, openRouterModel, provider)
+                saved = true
+            }) { Text("Save keys") }
             if (saved) Text("Saved.")
             Text("Data sources", style = MaterialTheme.typography.titleMedium)
             Text("Generic UK foods: McCance and Widdowson CoFID 2021, Open Government Licence v3.0. Contains public sector information licensed under the Open Government Licence v3.0.")

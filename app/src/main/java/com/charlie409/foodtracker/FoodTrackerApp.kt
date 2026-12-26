@@ -33,5 +33,9 @@ class FoodTrackerApp : Application() {
     fun vision(): VisionClient = VisionClient(
         extraGeminiKey = keys.gemini(),
         extraOpenAiKey = keys.openAi(),
+        extraXaiKey = keys.xai(),
+        extraOpenRouterKey = keys.openRouter(),
+        openRouterModel = keys.openRouterModel().ifBlank { BuildConfig.OPENROUTER_MODEL },
+        preferredProvider = keys.preferredProvider(),
     )
 }

@@ -20,20 +20,28 @@ import java.util.concurrent.TimeUnit
 class VisionClient(
     private val geminiKey: String = BuildConfig.GEMINI_API_KEY,
     private val openAiKey: String = BuildConfig.OPENAI_API_KEY,
+    private val xaiKey: String = BuildConfig.XAI_API_KEY,
+    private val openRouterKey: String = BuildConfig.OPENROUTER_API_KEY,
     private val extraGeminiKey: String = "",
     private val extraOpenAiKey: String = "",
+    private val extraXaiKey: String = "",
+    private val extraOpenRouterKey: String = "",
+    private val openRouterModel: String = BuildConfig.OPENROUTER_MODEL.ifBlank {
+        ApiKeyStore.DEFAULT_OPENROUTER_MODEL
+    },
+    private val preferredProvider: String = ApiKeyStore.PROVIDER_AUTO,
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
         .build(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val media = "application/json; charset=utf-8".toMediaType()
 
-    fun hasKey(): Boolean = resolvedGemini().isNotBlank() || resolvedOpenAi().isNotBlank()
+    fun hasKey(): Boolean = availableProviders().isNotEmpty()
 
     fun missingKeyMessage(): String =
-        "Photo and richer voice meal parsing need GEMINI_API_KEY or OPENAI_API_KEY. " +
+        "Photo and richer voice meal parsing need GEMINI_API_KEY, OPENAI_API_KEY, XAI_API_KEY, or OPENROUTER_API_KEY. " +
             "Add one in Settings, or rebuild with that environment variable. Barcode, search, and on-device speech still work."
 
     fun analysePhoto(jpegBytes: ByteArray, hint: String? = null): List<IdentifiedFood> {
@@ -43,14 +51,7 @@ class VisionClient(
             append("Use UK food names where possible. If a drink is visible, include millilitres as grams. ")
             if (!hint.isNullOrBlank()) append("User hint: ").append(hint)
         }
-        val text = if (resolvedGemini().isNotBlank()) {
-            callGemini(prompt, jpegBytes)
-        } else if (resolvedOpenAi().isNotBlank()) {
-            callOpenAi(prompt, jpegBytes)
-        } else {
-            error(missingKeyMessage())
-        }
-        return parseItems(text)
+        return parseItems(complete(prompt, jpegBytes))
     }
 
     fun parseMealText(description: String): List<IdentifiedFood> {
@@ -58,16 +59,60 @@ class VisionClient(
         val prompt =
             "Parse this meal description into foods and estimated grams. JSON only: " +
                 "{\"items\":[{\"name\":\"...\",\"grams\":123}]}. Description: $description"
-        val text = if (resolvedGemini().isNotBlank()) {
-            callGemini(prompt, jpegBytes = null)
-        } else {
-            callOpenAi(prompt, jpegBytes = null)
+        return parseItems(complete(prompt, jpegBytes = null))
+    }
+
+    private fun complete(prompt: String, jpegBytes: ByteArray?): String {
+        val provider = selectedProvider() ?: error(missingKeyMessage())
+        return when (provider) {
+            ApiKeyStore.PROVIDER_GEMINI -> callGemini(prompt, jpegBytes)
+            ApiKeyStore.PROVIDER_OPENAI -> callChatCompletions(
+                label = "OpenAI",
+                url = "https://api.openai.com/v1/chat/completions",
+                apiKey = resolvedOpenAi(),
+                model = "gpt-4o-mini",
+                prompt = prompt,
+                jpegBytes = jpegBytes,
+            )
+            ApiKeyStore.PROVIDER_XAI -> callXai(prompt, jpegBytes)
+            ApiKeyStore.PROVIDER_OPENROUTER -> callChatCompletions(
+                label = "OpenRouter",
+                url = "https://openrouter.ai/api/v1/chat/completions",
+                apiKey = resolvedOpenRouter(),
+                model = openRouterModel.ifBlank { ApiKeyStore.DEFAULT_OPENROUTER_MODEL },
+                prompt = prompt,
+                jpegBytes = jpegBytes,
+                extraHeaders = mapOf(
+                    "HTTP-Referer" to "https://github.com/charlie409/FoodTracker",
+                    "X-Title" to "FoodTracker",
+                    "X-OpenRouter-Title" to "FoodTracker",
+                ),
+            )
+            else -> error(missingKeyMessage())
         }
-        return parseItems(text)
+    }
+
+    private fun selectedProvider(): String? {
+        val available = availableProviders()
+        if (available.isEmpty()) return null
+        val preferred = preferredProvider.trim().lowercase()
+        if (preferred.isNotBlank() && preferred != ApiKeyStore.PROVIDER_AUTO && preferred in available) {
+            return preferred
+        }
+        return available.first()
+    }
+
+    private fun availableProviders(): List<String> = buildList {
+        if (resolvedGemini().isNotBlank()) add(ApiKeyStore.PROVIDER_GEMINI)
+        if (resolvedOpenAi().isNotBlank()) add(ApiKeyStore.PROVIDER_OPENAI)
+        if (resolvedXai().isNotBlank()) add(ApiKeyStore.PROVIDER_XAI)
+        if (resolvedOpenRouter().isNotBlank()) add(ApiKeyStore.PROVIDER_OPENROUTER)
     }
 
     private fun resolvedGemini() = extraGeminiKey.ifBlank { geminiKey }
     private fun resolvedOpenAi() = extraOpenAiKey.ifBlank { openAiKey }
+    private fun resolvedXai() = extraXaiKey.ifBlank { xaiKey }
+    private fun resolvedOpenRouter() = extraOpenRouterKey.ifBlank { openRouterKey }
 
     private fun callGemini(prompt: String, jpegBytes: ByteArray?): String {
         val parts = buildString {
@@ -109,7 +154,38 @@ class VisionClient(
         error(lastError)
     }
 
-    private fun callOpenAi(prompt: String, jpegBytes: ByteArray?): String {
+    private fun callXai(prompt: String, jpegBytes: ByteArray?): String {
+        val models = listOf("grok-4.7", "grok-4", "grok-2-vision-1212")
+        val bases = listOf("https://api.x.ai/v1", "https://api.grok.com/v1")
+        var lastError = "xAI request failed"
+        for (base in bases) {
+            for (model in models) {
+                try {
+                    return callChatCompletions(
+                        label = "xAI",
+                        url = "$base/chat/completions",
+                        apiKey = resolvedXai(),
+                        model = model,
+                        prompt = prompt,
+                        jpegBytes = jpegBytes,
+                    )
+                } catch (e: Exception) {
+                    lastError = e.message ?: lastError
+                }
+            }
+        }
+        error(lastError)
+    }
+
+    private fun callChatCompletions(
+        label: String,
+        url: String,
+        apiKey: String,
+        model: String,
+        prompt: String,
+        jpegBytes: ByteArray?,
+        extraHeaders: Map<String, String> = emptyMap(),
+    ): String {
         val content = buildString {
             append("[{\"type\":\"text\",\"text\":")
             append(json.encodeToString(kotlinx.serialization.serializer<String>(), prompt))
@@ -123,21 +199,29 @@ class VisionClient(
             append("]")
         }
         val body =
-            """{"model":"gpt-4o-mini","temperature":0.2,"messages":[{"role":"user","content":$content}]}"""
-        val request = Request.Builder()
-            .url("https://api.openai.com/v1/chat/completions")
-            .header("Authorization", "Bearer ${resolvedOpenAi()}")
+            """{"model":${json.encodeToString(kotlinx.serialization.serializer<String>(), model)},"temperature":0.2,"messages":[{"role":"user","content":$content}]}"""
+        val builder = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $apiKey")
+            .header("Content-Type", "application/json")
             .post(body.toRequestBody(media))
-            .build()
-        client.newCall(request).execute().use { response ->
+        extraHeaders.forEach { (k, v) -> builder.header(k, v) }
+        client.newCall(builder.build()).execute().use { response ->
             val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) error("OpenAI request failed (${response.code}): $raw")
+            if (!response.isSuccessful) error("$label request failed (${response.code}): $raw")
             val root = json.parseToJsonElement(raw).jsonObject
-            return root["choices"]?.jsonArray
+            val contentEl = root["choices"]?.jsonArray
                 ?.firstOrNull()?.jsonObject
                 ?.get("message")?.jsonObject
-                ?.get("content")?.jsonPrimitive?.contentOrNull
-                ?: error("OpenAI returned no text")
+                ?.get("content")
+            val text = when (contentEl) {
+                is kotlinx.serialization.json.JsonPrimitive -> contentEl.contentOrNull
+                is JsonArray -> contentEl.mapNotNull {
+                    it.jsonObject["text"]?.jsonPrimitive?.contentOrNull
+                }.joinToString("\n")
+                else -> contentEl?.jsonPrimitive?.contentOrNull
+            }
+            return text?.takeIf { it.isNotBlank() } ?: error("$label returned no text")
         }
     }
 

@@ -1,5 +1,6 @@
 package com.charlie409.foodtracker
 
+import com.charlie409.foodtracker.ai.VisionClient
 import com.charlie409.foodtracker.data.CofidRepository
 import com.charlie409.foodtracker.data.MealParser
 import com.charlie409.foodtracker.data.NutrientsPer100g
@@ -35,5 +36,24 @@ class NutrientMathTest {
         val partial = CofidRepository.score("bananas, flesh only", "banana", listOf("banana"))
         assertTrue(exact > partial)
         assertTrue(partial > 0)
+    }
+
+    @Test
+    fun parsesVisionJsonItems() {
+        val items = VisionClient(
+            geminiKey = "",
+            openAiKey = "",
+            xaiKey = "",
+            openRouterKey = "",
+        ).parseItems("""{"items":[{"name":"porridge","grams":150},{"name":"banana","grams":120}]}""")
+        assertEquals(2, items.size)
+        assertEquals("porridge", items[0].query)
+        assertEquals(150.0, items[0].grams, 0.0)
+    }
+
+    @Test
+    fun detectsConfiguredAiKeys() {
+        assertTrue(VisionClient(geminiKey = "", openAiKey = "", xaiKey = "xai-test", openRouterKey = "").hasKey())
+        assertTrue(VisionClient(geminiKey = "", openAiKey = "", xaiKey = "", openRouterKey = "or-test").hasKey())
     }
 }

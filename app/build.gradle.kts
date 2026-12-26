@@ -33,6 +33,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_API_KEY", "\"${secret("GEMINI_API_KEY")}\"")
         buildConfigField("String", "OPENAI_API_KEY", "\"${secret("OPENAI_API_KEY")}\"")
+        buildConfigField("String", "XAI_API_KEY", "\"${secret("XAI_API_KEY")}\"")
+        buildConfigField("String", "OPENROUTER_API_KEY", "\"${secret("OPENROUTER_API_KEY")}\"")
+        buildConfigField("String", "OPENROUTER_MODEL", "\"${secret("OPENROUTER_MODEL")}\"")
         buildConfigField("String", "OFF_USER_AGENT", "\"FoodTracker/1.0 (https://github.com/charlie409/FoodTracker)\"")
     }
 
