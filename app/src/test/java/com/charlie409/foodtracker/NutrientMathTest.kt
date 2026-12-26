@@ -35,6 +35,27 @@ class NutrientMathTest {
         val items = MealParser.parse("1 cup of coffee with milk and sugar")
         assertEquals(listOf("coffee", "milk", "sugar"), items.map { it.query })
         assertEquals(240.0, items[0].grams, 0.0)
+        assertEquals(30.0, items[1].grams, 0.0)
+        assertEquals(5.0, items[2].grams, 0.0)
+    }
+
+    @Test
+    fun parsesSpokenOneCoffeeWithMilkAndSugar() {
+        val items = MealParser.parse("one coffee with sugar and milk")
+        assertEquals(listOf("coffee", "sugar", "milk"), items.map { it.query })
+        assertEquals(240.0, items[0].grams, 0.0)
+        assertEquals(5.0, items[1].grams, 0.0)
+        assertEquals(30.0, items[2].grams, 0.0)
+        assertTrue(CofidRepository.score("coffee, infusion, average", "one coffee", listOf("coffee")) > 0)
+    }
+
+    @Test
+    fun parsesHouseholdMeasures() {
+        val items = MealParser.parse("a splash of milk and a teaspoon of sugar")
+        assertEquals("milk", items[0].query)
+        assertEquals(30.0, items[0].grams, 0.0)
+        assertEquals("sugar", items[1].query)
+        assertEquals(5.0, items[1].grams, 0.0)
     }
 
     @Test

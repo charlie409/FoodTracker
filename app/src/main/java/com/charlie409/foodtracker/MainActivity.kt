@@ -660,6 +660,11 @@ private fun ConfirmScreen(
                     Column(ComposeModifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(portion.food.name, fontWeight = FontWeight.SemiBold)
                         portion.food.brand?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        Text(
+                            "Estimated portion: ${MealParser.portionHint(grams, portion.food.name)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         AppField(
                             value = gramsText,
                             onValueChange = {

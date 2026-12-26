@@ -22,9 +22,9 @@ class CofidRepository(context: Context) {
     fun all(): List<FoodItem> = foods
 
     fun search(query: String, limit: Int = 40): List<FoodItem> {
-        val q = query.trim().lowercase()
+        val q = normalizeQuery(query)
         if (q.isEmpty()) return emptyList()
-        val tokens = q.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val tokens = q.split(Regex("\\s+")).filter { it.isNotBlank() && it !in STOP_WORDS }
         return foods.asSequence()
             .map { food -> food to score(food.name.lowercase(), q, tokens) }
             .filter { it.second > 0 }
@@ -55,5 +55,13 @@ class CofidRepository(context: Context) {
             if (query == "sugar" && name.startsWith("sugar, white")) score += 80
             return score
         }
+
+        fun normalizeQuery(query: String): String =
+            query.trim().lowercase()
+                .replace(Regex("""\b(?:a|an|the|one|two|cup|mug|glass)\b"""), " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+
+        private val STOP_WORDS = setOf("a", "an", "the", "one", "of", "with")
     }
 }
