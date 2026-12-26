@@ -10,9 +10,9 @@ Target Android: 16 (API 36)
 
 Download the current debug APK from GitHub Releases:
 
-**[FoodTracker-debug.apk](https://github.com/charlie409/FoodTracker/releases/download/v1.0.0/FoodTracker-debug.apk)**
+**[FoodTracker-debug.apk](https://github.com/charlie409/FoodTracker/releases/download/v1.0.1/FoodTracker-debug.apk)**
 
-Release page: [https://github.com/charlie409/FoodTracker/releases/tag/v1.0.0](https://github.com/charlie409/FoodTracker/releases/tag/v1.0.0)
+Release page: [https://github.com/charlie409/FoodTracker/releases/tag/v1.0.1](https://github.com/charlie409/FoodTracker/releases/tag/v1.0.1)
 
 The APK is not committed to the repository. It is about 149 MB, which is over GitHub’s 100 MB file limit for normal git files, so it is published as a release asset instead.
 

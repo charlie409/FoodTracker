@@ -50,6 +50,9 @@ class CofidRepository(context: Context) {
                 }
             }
             score -= (name.length - query.length).coerceAtLeast(0) / 8
+            if (query == "coffee" && "infusion" in name && "average" in name && "milk" !in name) score += 120
+            if (query == "milk" && name.startsWith("milk, whole") && "dried" !in name) score += 80
+            if (query == "sugar" && name.startsWith("sugar, white")) score += 80
             return score
         }
     }

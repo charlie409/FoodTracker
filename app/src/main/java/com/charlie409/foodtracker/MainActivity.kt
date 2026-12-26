@@ -432,12 +432,14 @@ private fun PhotoScreen(onBack: () -> Unit, onIdentified: (List<LoggedPortion>) 
         loading = true
         status = "Analysing photo…"
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val vision = app.vision()
-                    val bytes = compressJpeg(photoFile)
-                    val identified = vision.analysePhoto(bytes, hint)
-                    app.search.resolveIdentified(identified)
+            val result = runCatching {
+                kotlinx.coroutines.withTimeout(25_000) {
+                    withContext(Dispatchers.IO) {
+                        val vision = app.vision()
+                        val bytes = compressJpeg(photoFile)
+                        val identified = vision.analysePhoto(bytes, hint)
+                        app.search.resolveIdentified(identified)
+                    }
                 }
             }
             loading = false
@@ -504,21 +506,31 @@ private fun VoiceScreen(onBack: () -> Unit, onIdentified: (List<LoggedPortion>) 
 
     fun analyse() {
         loading = true
+        status = "Matching foods…"
         scope.launch {
-            val portions = withContext(Dispatchers.IO) {
-                val vision = app.vision()
-                val identified = runCatching { vision.parseMealText(transcript) }
-                    .getOrElse { emptyList() }
-                    .ifEmpty { MealParser.parse(transcript) }
-                app.search.resolveIdentified(identified.ifEmpty { MealParser.parse(transcript) })
+            val result = runCatching {
+                kotlinx.coroutines.withTimeout(15_000) {
+                    withContext(Dispatchers.IO) {
+                        val vision = app.vision()
+                        val identified = runCatching { vision.parseMealText(transcript) }
+                            .getOrElse { emptyList() }
+                            .ifEmpty { MealParser.parse(transcript) }
+                        app.search.resolveIdentified(identified.ifEmpty { MealParser.parse(transcript) })
+                    }
+                }
             }
             loading = false
-            if (portions.isEmpty()) {
+            result.onSuccess { portions ->
+                if (portions.isEmpty()) {
+                    haptics.reject()
+                    status = "Could not parse that meal. Try search instead."
+                } else {
+                    haptics.confirm()
+                    onIdentified(portions)
+                }
+            }.onFailure {
                 haptics.reject()
-                status = "Could not parse that meal. Try search instead."
-            } else {
-                haptics.confirm()
-                onIdentified(portions)
+                status = it.message ?: "Matching timed out. Try again, or use search."
             }
         }
     }

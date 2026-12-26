@@ -21,12 +21,11 @@ object MealParser {
                 gramsMatch != null -> toGrams(gramsMatch.groupValues[1].toDouble(), gramsMatch.groupValues[2])
                 else -> defaultPortion(part)
             }
-            val query = part
-                .replace(gramsRegex, " ")
-                .replace(Regex("""(?i)\b\d+(?:\.\d+)?\b"""), " ")
-                .replace(Regex("""\s+"""), " ")
-                .trim()
-                .ifBlank { part }
+            val query = cleanQuery(
+                part
+                    .replace(gramsRegex, " ")
+                    .replace(Regex("""(?i)\b\d+(?:\.\d+)?\b"""), " "),
+            ).ifBlank { part }
             IdentifiedFood(query = query, grams = grams)
         }
     }
@@ -38,6 +37,14 @@ object MealParser {
             u == "l" || u.startsWith("lit") -> value * 1000.0
             else -> value
         }
+    }
+
+    private fun cleanQuery(raw: String): String {
+        return raw
+            .replace(Regex("""(?i)\b(?:cups?|mugs?|glasses?|bowls?|portions?|servings?)\s+of\b"""), " ")
+            .replace(Regex("""(?i)\b(?:a|an|the|of|some)\b"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
     }
 
     private fun defaultPortion(part: String): Double {

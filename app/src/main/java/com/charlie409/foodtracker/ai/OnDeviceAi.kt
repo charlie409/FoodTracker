@@ -14,6 +14,7 @@ import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 class OnDeviceAi {
     private val generativeModel by lazy { Generation.getClient() }
@@ -25,15 +26,11 @@ class OnDeviceAi {
         )
     }
 
-    suspend fun nanoStatus(): Int = runCatching { generativeModel.checkStatus() }
-        .getOrDefault(FeatureStatus.UNAVAILABLE)
+    suspend fun nanoStatus(): Int = withTimeoutOrNull(2_500) {
+        runCatching { generativeModel.checkStatus() }.getOrDefault(FeatureStatus.UNAVAILABLE)
+    } ?: FeatureStatus.UNAVAILABLE
 
-    suspend fun nanoUsable(): Boolean {
-        val status = nanoStatus()
-        return status == FeatureStatus.AVAILABLE ||
-            status == FeatureStatus.DOWNLOADABLE ||
-            status == FeatureStatus.DOWNLOADING
-    }
+    suspend fun nanoUsable(): Boolean = nanoStatus() == FeatureStatus.AVAILABLE
 
     suspend fun analyseWithNano(jpegBytes: ByteArray?, prompt: String): String {
         ensureNanoReady()
@@ -51,7 +48,8 @@ class OnDeviceAi {
                 maxOutputTokens = 512
             }
         }
-        val response = generativeModel.generateContent(request)
+        val response = withTimeoutOrNull(12_000) { generativeModel.generateContent(request) }
+            ?: error("On-device Gemini timed out")
         return response.candidates.firstOrNull()?.text?.takeIf { it.isNotBlank() }
             ?: error("On-device Gemini returned no text")
     }
@@ -75,13 +73,16 @@ class OnDeviceAi {
         when (nanoStatus()) {
             FeatureStatus.AVAILABLE -> return
             FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING -> {
-                generativeModel.download().collect { status ->
-                    if (status is DownloadStatus.DownloadFailed) {
-                        error("Gemini Nano download failed: ${status.e.message}")
+                val finished = withTimeoutOrNull(8_000) {
+                    generativeModel.download().collect { status ->
+                        if (status is DownloadStatus.DownloadFailed) {
+                            error("Gemini Nano download failed: ${status.e.message}")
+                        }
                     }
+                    true
                 }
-                if (nanoStatus() != FeatureStatus.AVAILABLE) {
-                    error("Gemini Nano is still downloading. Try again in a moment.")
+                if (finished != true || nanoStatus() != FeatureStatus.AVAILABLE) {
+                    error("Gemini Nano is not ready yet. Try again after it finishes downloading.")
                 }
             }
             else -> error("On-device Gemini Nano is not available on this phone.")

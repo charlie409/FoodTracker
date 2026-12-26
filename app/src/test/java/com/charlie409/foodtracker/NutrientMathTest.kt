@@ -31,6 +31,13 @@ class NutrientMathTest {
     }
 
     @Test
+    fun parsesCoffeePhraseWithoutFillerWords() {
+        val items = MealParser.parse("1 cup of coffee with milk and sugar")
+        assertEquals(listOf("coffee", "milk", "sugar"), items.map { it.query })
+        assertEquals(240.0, items[0].grams, 0.0)
+    }
+
+    @Test
     fun ranksExactCofidNamesHighest() {
         val exact = CofidRepository.score("bananas, flesh only", "bananas, flesh only", listOf("bananas,", "flesh", "only"))
         val partial = CofidRepository.score("bananas, flesh only", "banana", listOf("banana"))

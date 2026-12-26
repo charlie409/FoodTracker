@@ -85,11 +85,15 @@ class VisionClient(
             "Parse this meal description into foods and estimated grams. JSON only: " +
                 "{\"items\":[{\"name\":\"...\",\"grams\":123}]}. Description: $description"
         val provider = selectedProvider()
+        // Voice matching must stay responsive. Auto uses the local parser unless a
+        // cloud key is configured. Nano is used only when the user explicitly picks it,
+        // and only if the model is already on the phone.
         if (provider != null && provider != ApiKeyStore.PROVIDER_LABELS && provider != ApiKeyStore.PROVIDER_NANO) {
-            return parseItems(completeCloud(prompt, jpegBytes = null, provider))
+            return runCatching { parseItems(completeCloud(prompt, jpegBytes = null, provider)) }
+                .getOrDefault(emptyList())
         }
         val nano = onDevice
-        if (nano != null && (provider == ApiKeyStore.PROVIDER_NANO || preferredWantsNano() || provider == null) && nano.nanoUsable()) {
+        if (nano != null && provider == ApiKeyStore.PROVIDER_NANO && nano.nanoUsable()) {
             return runCatching { parseItems(nano.analyseWithNano(null, prompt)) }.getOrDefault(emptyList())
         }
         return emptyList()
