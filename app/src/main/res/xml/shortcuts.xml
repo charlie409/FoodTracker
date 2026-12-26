@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_photo"
+        android:shortcutId="photo"
+        android:shortcutLongLabel="@string/shortcut_photo_long"
+        android:shortcutShortLabel="@string/shortcut_photo_short">
+        <intent
+            android:action="com.charlie409.foodtracker.LOG_PHOTO"
+            android:targetClass="com.charlie409.foodtracker.MainActivity"
+            android:targetPackage="com.charlie409.foodtracker" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_barcode"
+        android:shortcutId="barcode"
+        android:shortcutLongLabel="@string/shortcut_barcode_long"
+        android:shortcutShortLabel="@string/shortcut_barcode_short">
+        <intent
+            android:action="com.charlie409.foodtracker.LOG_BARCODE"
+            android:targetClass="com.charlie409.foodtracker.MainActivity"
+            android:targetPackage="com.charlie409.foodtracker" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutId="voice"
+        android:shortcutLongLabel="@string/shortcut_voice_long"
+        android:shortcutShortLabel="@string/shortcut_voice_short">
+        <intent
+            android:action="com.charlie409.foodtracker.LOG_VOICE"
+            android:targetClass="com.charlie409.foodtracker.MainActivity"
+            android:targetPackage="com.charlie409.foodtracker" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutId="search"
+        android:shortcutLongLabel="@string/shortcut_search_long"
+        android:shortcutShortLabel="@string/shortcut_search_short">
+        <intent
+            android:action="com.charlie409.foodtracker.LOG_SEARCH"
+            android:targetClass="com.charlie409.foodtracker.MainActivity"
+            android:targetPackage="com.charlie409.foodtracker" />
+    </shortcut>
+</shortcuts>

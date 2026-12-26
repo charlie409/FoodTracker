@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FoodTracker</string>
+    <string name="tile_log_food">Log food</string>
+    <string name="shortcut_photo_short">Photo</string>
+    <string name="shortcut_photo_long">Log a meal from a photo</string>
+    <string name="shortcut_barcode_short">Barcode</string>
+    <string name="shortcut_barcode_long">Scan a barcode</string>
+    <string name="shortcut_voice_short">Voice</string>
+    <string name="shortcut_voice_long">Log food by voice</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search UK foods</string>
+</resources>
