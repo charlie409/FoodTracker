@@ -8,26 +8,27 @@ Target Android: 16 (API 36)
 
 ## Get the APK
 
-The installable debug APK is built locally and is **not** committed to GitHub. APK files are gitignored.
+Download the current debug APK from GitHub Releases:
 
-On the machine that built this project, the current APK is:
+**[FoodTracker-debug.apk](https://github.com/charlie409/FoodTracker/releases/download/v1.0.0/FoodTracker-debug.apk)**
 
-- `/agent/repos/FoodTracker/dist/FoodTracker-debug.apk`
-- `/agent/repos/FoodTracker/app/build/outputs/apk/debug/app-debug.apk`
+Release page: [https://github.com/charlie409/FoodTracker/releases/tag/v1.0.0](https://github.com/charlie409/FoodTracker/releases/tag/v1.0.0)
 
-Those two files are the same debug build. Copy `FoodTracker-debug.apk` to a phone, or install it with:
+The APK is not committed to the repository. It is about 149 MB, which is over GitHub’s 100 MB file limit for normal git files, so it is published as a release asset instead.
+
+Copy `FoodTracker-debug.apk` to a phone, or install it with:
 
 ```bash
-adb install -r dist/FoodTracker-debug.apk
+adb install -r FoodTracker-debug.apk
 ```
 
-If you only have the Git repository, build the APK yourself (see [Build from source](#build-from-source)). After a successful build, Gradle writes:
+This debug APK is signed with the Android debug certificate. On the phone, allow installs from the source you used to copy the file (Files, Drive, USB, and so on).
+
+You can also build the APK yourself (see [Build from source](#build-from-source)). After a successful build, Gradle writes:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
-
-This debug APK is signed with the Android debug certificate. On the phone, allow installs from the source you used to copy the file (Files, Drive, USB, and so on).
 
 ## First launch
 
@@ -138,6 +139,8 @@ Then copy the APK:
 mkdir -p dist
 cp app/build/outputs/apk/debug/app-debug.apk dist/FoodTracker-debug.apk
 ```
+
+To publish a new download on GitHub, attach that APK to a release. Do not commit the APK; it is too large for a normal git push.
 
 Optional cloud keys at build time:
 
