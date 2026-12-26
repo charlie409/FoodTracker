@@ -2,6 +2,7 @@ package com.charlie409.foodtracker
 
 import android.app.Application
 import com.charlie409.foodtracker.ai.ApiKeyStore
+import com.charlie409.foodtracker.ai.OnDeviceAi
 import com.charlie409.foodtracker.ai.VisionClient
 import com.charlie409.foodtracker.data.CofidRepository
 import com.charlie409.foodtracker.data.FoodSearchService
@@ -20,6 +21,8 @@ class FoodTrackerApp : Application() {
         private set
     lateinit var keys: ApiKeyStore
         private set
+    lateinit var onDeviceAi: OnDeviceAi
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -28,6 +31,7 @@ class FoodTrackerApp : Application() {
         recents = RecentStore(this)
         health = HealthConnectWriter(this)
         keys = ApiKeyStore(this)
+        onDeviceAi = OnDeviceAi()
     }
 
     fun vision(): VisionClient = VisionClient(
@@ -37,5 +41,6 @@ class FoodTrackerApp : Application() {
         extraOpenRouterKey = keys.openRouter(),
         openRouterModel = keys.openRouterModel().ifBlank { BuildConfig.OPENROUTER_MODEL },
         preferredProvider = keys.preferredProvider(),
+        onDevice = onDeviceAi,
     )
 }

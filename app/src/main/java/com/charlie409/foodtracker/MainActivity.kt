@@ -435,9 +435,6 @@ private fun PhotoScreen(onBack: () -> Unit, onIdentified: (List<LoggedPortion>) 
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val vision = app.vision()
-                    if (!vision.hasKey()) {
-                        error(vision.missingKeyMessage())
-                    }
                     val bytes = compressJpeg(photoFile)
                     val identified = vision.analysePhoto(bytes, hint)
                     app.search.resolveIdentified(identified)
@@ -479,9 +476,7 @@ private fun PhotoScreen(onBack: () -> Unit, onIdentified: (List<LoggedPortion>) 
                     PackageManager.PERMISSION_GRANTED
                 if (granted) takePicture.launch(photoUri) else cameraPermission.launch(Manifest.permission.CAMERA)
             }) { Text("Take photo") }
-            if (!app.vision().hasKey()) {
-                Text(app.vision().missingKeyMessage(), color = MaterialTheme.colorScheme.error)
-            }
+            Text("Uses a cloud key if you saved one. Otherwise it tries on-device Gemini Nano, then free ML Kit labels.")
             if (loading) CircularProgressIndicator()
             status?.let { Text(it) }
         }
@@ -512,11 +507,9 @@ private fun VoiceScreen(onBack: () -> Unit, onIdentified: (List<LoggedPortion>) 
         scope.launch {
             val portions = withContext(Dispatchers.IO) {
                 val vision = app.vision()
-                val identified = if (vision.hasKey()) {
-                    runCatching { vision.parseMealText(transcript) }.getOrElse { MealParser.parse(transcript) }
-                } else {
-                    MealParser.parse(transcript)
-                }
+                val identified = runCatching { vision.parseMealText(transcript) }
+                    .getOrElse { emptyList() }
+                    .ifEmpty { MealParser.parse(transcript) }
                 app.search.resolveIdentified(identified.ifEmpty { MealParser.parse(transcript) })
             }
             loading = false
@@ -703,7 +696,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
                 Text("Grant Health Connect access")
             }
             Text("AI keys", style = MaterialTheme.typography.titleMedium)
-            Text("Photo recognition needs a Gemini, OpenAI, xAI, or OpenRouter key. Keys stay on this device.")
+            Text("Cloud keys are optional. On-device Gemini Nano and ML Kit labels work without a key. Keys stay on this device.")
             Text("Preferred provider", style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
@@ -718,6 +711,14 @@ private fun SettingsScreen(onBack: () -> Unit) {
                 listOf(
                     com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_XAI to "xAI",
                     com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_OPENROUTER to "OpenRouter",
+                ).forEach { (id, label) ->
+                    FilterChip(selected = provider == id, onClick = { provider = id }, label = { Text(label) })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_NANO to "On-device Gemini",
+                    com.charlie409.foodtracker.ai.ApiKeyStore.PROVIDER_LABELS to "Free labels",
                 ).forEach { (id, label) ->
                     FilterChip(selected = provider == id, onClick = { provider = id }, label = { Text(label) })
                 }

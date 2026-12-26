@@ -53,6 +53,8 @@ class ApiKeyStore(context: Context) {
         const val PROVIDER_OPENAI = "openai"
         const val PROVIDER_XAI = "xai"
         const val PROVIDER_OPENROUTER = "openrouter"
+        const val PROVIDER_NANO = "nano"
+        const val PROVIDER_LABELS = "labels"
         const val DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash"
 
         private const val GEMINI = "gemini"

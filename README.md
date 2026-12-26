@@ -16,7 +16,7 @@ Health Connect must be available (built in on Android 14+, or installed from Pla
 
 ## Logging
 
-- Photo of a meal: identifies foods and estimates grams. Needs one of `GEMINI_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, or `OPENROUTER_API_KEY` (build env, `secrets.properties`, or Settings). OpenRouter uses `OPENROUTER_MODEL` when set, otherwise `google/gemini-2.5-flash`.
+- Photo of a meal: identifies foods and estimates grams. Works without a key via on-device Gemini Nano on supported phones, with free ML Kit image labels as a fallback. Cloud models need one of `GEMINI_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, or `OPENROUTER_API_KEY` (build env, `secrets.properties`, or Settings). OpenRouter uses `OPENROUTER_MODEL` when set, otherwise `google/gemini-2.5-flash`.
 - Barcode: Open Food Facts.
 - Voice: on-device speech recognition, then UK food matching. A vision/LLM key improves parsing when present.
 - Text search: McCance and Widdowson CoFID for generic UK foods, plus Open Food Facts for branded products.

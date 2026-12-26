@@ -30,6 +30,7 @@ class VisionClient(
         ApiKeyStore.DEFAULT_OPENROUTER_MODEL
     },
     private val preferredProvider: String = ApiKeyStore.PROVIDER_AUTO,
+    private val onDevice: OnDeviceAi? = null,
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
@@ -40,30 +41,66 @@ class VisionClient(
 
     fun hasKey(): Boolean = availableProviders().isNotEmpty()
 
-    fun missingKeyMessage(): String =
-        "Photo and richer voice meal parsing need GEMINI_API_KEY, OPENAI_API_KEY, XAI_API_KEY, or OPENROUTER_API_KEY. " +
-            "Add one in Settings, or rebuild with that environment variable. Barcode, search, and on-device speech still work."
+    suspend fun canAnalysePhoto(): Boolean =
+        hasKey() || onDevice != null
 
-    fun analysePhoto(jpegBytes: ByteArray, hint: String? = null): List<IdentifiedFood> {
+    fun missingKeyMessage(): String =
+        "No cloud AI key is set. Photo logging can still use on-device Gemini Nano or free ML Kit labels. " +
+            "Add GEMINI_API_KEY, OPENAI_API_KEY, XAI_API_KEY, or OPENROUTER_API_KEY in Settings for cloud models."
+
+    suspend fun analysePhoto(jpegBytes: ByteArray, hint: String? = null): List<IdentifiedFood> {
         val prompt = buildString {
             append("Identify each food on this plate. Estimate edible grams for each item. ")
             append("Reply with JSON only: {\"items\":[{\"name\":\"...\",\"grams\":123}]}. ")
             append("Use UK food names where possible. If a drink is visible, include millilitres as grams. ")
             if (!hint.isNullOrBlank()) append("User hint: ").append(hint)
         }
-        return parseItems(complete(prompt, jpegBytes))
+        val provider = selectedProvider()
+        if (provider == ApiKeyStore.PROVIDER_LABELS || (provider == null && onDevice != null && preferredProvider == ApiKeyStore.PROVIDER_LABELS)) {
+            return onDevice?.labelFoods(jpegBytes).orEmpty().ifEmpty { error("No foods recognised in that photo.") }
+        }
+        if (provider == ApiKeyStore.PROVIDER_NANO || (provider == null && preferredWantsNano())) {
+            val nano = onDevice ?: error("On-device Gemini is not initialised.")
+            val parsed = runCatching { parseItems(nano.analyseWithNano(jpegBytes, prompt)) }.getOrDefault(emptyList())
+            return parsed.ifEmpty { nano.labelFoods(jpegBytes) }
+                .ifEmpty { error("No foods recognised in that photo.") }
+        }
+        if (provider != null) {
+            return parseItems(completeCloud(prompt, jpegBytes, provider))
+        }
+        val nano = onDevice
+        if (nano != null && nano.nanoUsable()) {
+            return runCatching { parseItems(nano.analyseWithNano(jpegBytes, prompt)) }
+                .getOrElse { nano.labelFoods(jpegBytes) }
+                .ifEmpty { nano.labelFoods(jpegBytes) }
+        }
+        if (nano != null) {
+            return nano.labelFoods(jpegBytes).ifEmpty { error("No foods recognised in that photo.") }
+        }
+        error(missingKeyMessage())
     }
 
-    fun parseMealText(description: String): List<IdentifiedFood> {
-        if (!hasKey()) return emptyList()
+    suspend fun parseMealText(description: String): List<IdentifiedFood> {
         val prompt =
             "Parse this meal description into foods and estimated grams. JSON only: " +
                 "{\"items\":[{\"name\":\"...\",\"grams\":123}]}. Description: $description"
-        return parseItems(complete(prompt, jpegBytes = null))
+        val provider = selectedProvider()
+        if (provider != null && provider != ApiKeyStore.PROVIDER_LABELS && provider != ApiKeyStore.PROVIDER_NANO) {
+            return parseItems(completeCloud(prompt, jpegBytes = null, provider))
+        }
+        val nano = onDevice
+        if (nano != null && (provider == ApiKeyStore.PROVIDER_NANO || preferredWantsNano() || provider == null) && nano.nanoUsable()) {
+            return runCatching { parseItems(nano.analyseWithNano(null, prompt)) }.getOrDefault(emptyList())
+        }
+        return emptyList()
     }
 
-    private fun complete(prompt: String, jpegBytes: ByteArray?): String {
-        val provider = selectedProvider() ?: error(missingKeyMessage())
+    private fun preferredWantsNano(): Boolean {
+        val preferred = preferredProvider.trim().lowercase()
+        return preferred == ApiKeyStore.PROVIDER_NANO || preferred == ApiKeyStore.PROVIDER_AUTO || preferred.isBlank()
+    }
+
+    private fun completeCloud(prompt: String, jpegBytes: ByteArray?, provider: String): String {
         return when (provider) {
             ApiKeyStore.PROVIDER_GEMINI -> callGemini(prompt, jpegBytes)
             ApiKeyStore.PROVIDER_OPENAI -> callChatCompletions(
@@ -93,13 +130,15 @@ class VisionClient(
     }
 
     private fun selectedProvider(): String? {
-        val available = availableProviders()
-        if (available.isEmpty()) return null
         val preferred = preferredProvider.trim().lowercase()
+        if (preferred == ApiKeyStore.PROVIDER_NANO || preferred == ApiKeyStore.PROVIDER_LABELS) {
+            return preferred
+        }
+        val available = availableProviders()
         if (preferred.isNotBlank() && preferred != ApiKeyStore.PROVIDER_AUTO && preferred in available) {
             return preferred
         }
-        return available.first()
+        return available.firstOrNull()
     }
 
     private fun availableProviders(): List<String> = buildList {
